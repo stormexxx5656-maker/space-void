@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Neon Dodge 2D</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      background-color: #0b0c10;
+      color: #66fcf1;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    canvas {
+      background: linear-gradient(180deg, #0b0c10 0%, #1f2833 100%);
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    #ui {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      font-size: 22px;
+      font-weight: bold;
+      text-shadow: 0 0 8px #45a29e;
+      pointer-events: none;
+    }
+    #gameOver {
+      position: absolute;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      background: rgba(11, 12, 16, 0.9);
+      padding: 30px;
+      border: 2px solid #66fcf1;
+      border-radius: 12px;
+      box-shadow: 0 0 20px rgba(102, 252, 241, 0.4);
+      text-align: center;
+    }
+    #gameOver h1 {
+      color: #ff4c4c;
+      margin-bottom: 10px;
+      font-size: 32px;
+    }
+    #gameOver p {
+      color: #c5c6c7;
+      font-size: 20px;
+      margin-bottom: 20px;
+    }
+    button {
+      background-color: #66fcf1;
+      color: #0b0c10;
+      border: none;
+      padding: 12px 28px;
+      font-size: 18px;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body>
+
+  <div id="ui">Pontos: <span id="score">0</span></div>
+
+  <div id="gameOver">
+    <h1>FIM DE JOGO</h1>
+    <p>Pontuação Final: <span id="finalScore">0</span></p>
+    <button onclick="resetGame()">Jogar Novamente</button>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const finalScoreEl = document.getElementById("finalScore");
+    const gameOverScreen = document.getElementById("gameOver");
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let score = 0;
+    let gameRunning = true;
+    let speedMultiplier = 1;
+
+    const player = {
+      x: canvas.width / 2 - 20,
+      y: canvas.height - 100,
+      width: 40,
+      height: 40,
+      color: "#66fcf1"
+    };
+
+    let enemies = [];
+
+    // Controle por toque (arrastar o dedo na tela)
+    window.addEventListener("touchmove", (e) => {
+      if (!gameRunning) return;
+      const touch = e.touches[0];
+      player.x = touch.clientX - player.width / 2;
+
+      if (player.x < 0) player.x = 0;
+      if (player.x + player.width > canvas.width) {
+        player.x = canvas.width - player.width;
+      }
+    });
+
+    // Controle por mouse (caso teste no PC)
+    window.addEventListener("mousemove", (e) => {
+      if (!gameRunning) return;
+      player.x = e.clientX - player.width / 2;
+    });
+
+    function spawnEnemy() {
+      if (!gameRunning) return;
+      const size = Math.random() * 35 + 20;
+      enemies.push({
+        x: Math.random() * (canvas.width - size),
+        y: -size,
+        width: size,
+        height: size,
+        speed: (Math.random() * 3 + 3) * speedMultiplier,
+        color: "#ff4c4c"
+      });
+    }
+
+    function update() {
+      if (!gameRunning) return;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Desenhar Jogador (Nave)
+      ctx.fillStyle = player.color;
+      ctx.shadowBlur = 15;
+      ctx.shadowColor = player.color;
+      ctx.beginPath();
+      ctx.moveTo(player.x + player.width / 2, player.y);
+      ctx.lineTo(player.x + player.width, player.y + player.height);
+      ctx.lineTo(player.x, player.y + player.height);
+      ctx.closePath();
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Atualizar e desenhar inimigos
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        let e = enemies[i];
+        e.y += e.speed;
+
+        ctx.fillStyle = e.color;
+        ctx.fillRect(e.x, e.y, e.width, e.height);
+
+        // Checar colisão
+        if (
+          player.x < e.x + e.width &&
+          player.x + player.width > e.x &&
+          player.y < e.y + e.height &&
+          player.y + player.height > e.y
+        ) {
+          endGame();
+        }
+
+        // Remover inimigo que saiu da tela e somar pontos
+        if (e.y > canvas.height) {
+          enemies.splice(i, 1);
+          score += 10;
+          scoreEl.innerText = score;
+          if (score % 100 === 0) {
+            speedMultiplier += 0.2;
+          }
+        }
+      }
+
+      requestAnimationFrame(update);
+    }
+
+    function endGame() {
+      gameRunning = false;
+      finalScoreEl.innerText = score;
+      gameOverScreen.style.display = "flex";
+    }
+
+    function resetGame() {
+      score = 0;
+      speedMultiplier = 1;
+      enemies = [];
+      scoreEl.innerText = score;
+      player.x = canvas.width / 2 - player.width / 2;
+      gameOverScreen.style.display = "none";
+      gameRunning = true;
+      update();
+    }
+
+    setInterval(spawnEnemy, 600);
+    update();
+  </script>
+</body>
+</html>
